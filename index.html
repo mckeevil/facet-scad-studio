@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Facet — SCAD Studio</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,6 90,30 90,74 50,98 10,74 10,30' fill='%235b8cff'/></svg>" />
+    <!-- Monaco editor (loaded from CDN; bundled Three.js powers the renderer) -->
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top bar -->
+      <header id="topbar">
+        <div class="brand">
+          <svg class="logo" viewBox="0 0 100 100" aria-hidden="true">
+            <polygon points="50,6 90,30 90,74 50,98 10,74 10,30" />
+            <polygon class="logo-inner" points="50,28 71,40 71,64 50,76 29,64 29,40" />
+          </svg>
+          <div class="brand-text">
+            <span class="brand-name">Facet</span>
+            <span class="brand-sub">SCAD Studio</span>
+          </div>
+        </div>
+
+        <div class="file-info">
+          <span id="file-name">gridfinity_bin_generator.scad</span>
+        </div>
+
+        <div class="topbar-actions">
+          <label class="btn ghost" for="open-file" title="Open a .scad file">
+            <span>Open</span>
+            <input id="open-file" type="file" accept=".scad,.txt" hidden />
+          </label>
+          <button class="btn ghost" id="btn-save" title="Download the current .scad source">Save .scad</button>
+          <button class="btn primary" id="btn-export" title="Export a full-quality STL mesh">Export STL</button>
+        </div>
+      </header>
+
+      <!-- Main 3-column layout -->
+      <main id="layout">
+        <!-- Editor -->
+        <section id="editor-pane" class="pane">
+          <div class="pane-head">
+            <span class="pane-title">Code</span>
+            <div class="pane-head-actions">
+              <button class="chip" id="btn-format" title="Reset to the original example">Reset example</button>
+            </div>
+          </div>
+          <div id="editor"></div>
+        </section>
+
+        <div class="splitter" id="split-1"></div>
+
+        <!-- Viewport -->
+        <section id="viewport-pane" class="pane">
+          <div id="viewport">
+            <canvas id="gl"></canvas>
+
+            <!-- Floating viewport toolbar -->
+            <div class="vp-toolbar" id="vp-toolbar">
+              <div class="seg" role="group" aria-label="Render quality">
+                <button class="seg-btn active" data-quality="draft" title="Fast draft render (coarse curves)">Draft</button>
+                <button class="seg-btn" data-quality="full" title="Exact full-quality render">Full</button>
+              </div>
+              <span class="vp-divider"></span>
+              <button class="vp-btn" id="btn-fit" title="Fit model to view (F)">⤢</button>
+              <button class="vp-btn" id="btn-wire" title="Toggle wireframe (W)">◇</button>
+              <button class="vp-btn" id="btn-edges" title="Toggle edges">▤</button>
+              <input type="color" id="color" class="vp-color" value="#e8623b" title="Model color" />
+              <span class="vp-divider"></span>
+              <button class="vp-btn" id="btn-shot" title="Save a PNG screenshot">⎙</button>
+            </div>
+
+            <!-- Orientation nav cube: drag to orbit, click a face/edge/corner to snap -->
+            <div class="navcube" id="navcube" title="Drag to orbit · click a face, edge, or corner to snap to that view"></div>
+            <button class="navcube-home" id="navcube-home" title="Isometric view">⌂</button>
+
+          </div>
+        </section>
+
+        <div class="splitter" id="split-2"></div>
+
+        <!-- Customizer -->
+        <aside id="customizer-pane" class="pane">
+          <div class="pane-head">
+            <span class="pane-title">Customizer</span>
+            <button class="chip" id="btn-reparse" title="Re-read parameters from the code">↻</button>
+          </div>
+
+          <div class="cz-search-wrap">
+            <span class="cz-search-icon">⌕</span>
+            <input id="cz-search" class="cz-search" type="text" placeholder="Search parameters…" autocomplete="off" spellcheck="false" />
+            <button id="cz-search-clear" class="cz-search-clear" title="Clear search" hidden>✕</button>
+          </div>
+
+          <div id="customizer"></div>
+
+          <!-- AI assistant -->
+          <div id="ai-panel">
+            <button id="ai-toggle" class="ai-toggle" aria-expanded="false">
+              <span class="ai-spark">✦</span>
+              <span>AI Assistant</span>
+              <span class="ai-caret">▾</span>
+            </button>
+            <div id="ai-body" class="ai-body" hidden>
+              <div class="ai-config">
+                <select id="ai-provider" class="cz-select">
+                  <option value="anthropic">Claude (Anthropic)</option>
+                  <option value="openai">ChatGPT (OpenAI)</option>
+                </select>
+                <input id="ai-key" class="cz-input" type="password" placeholder="API key (stored locally)" autocomplete="off" spellcheck="false" />
+                <input id="ai-model" class="cz-input" type="text" placeholder="model — leave blank for default" autocomplete="off" spellcheck="false" />
+              </div>
+              <textarea id="ai-prompt" class="ai-prompt" rows="3" placeholder="Describe what you want, e.g. “make it a 5×2 bin, twice as tall, 6 compartments, add magnet holes”"></textarea>
+              <div class="ai-actions">
+                <button id="ai-send" class="btn primary small">Apply with AI</button>
+                <span id="ai-status" class="ai-status"></span>
+              </div>
+              <div id="ai-note" class="ai-note" hidden></div>
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      <!-- Status bar -->
+      <footer id="statusbar">
+        <span class="status-item" id="status-state">
+          <span class="dot" id="status-dot"></span>
+          <span id="status-text">Loading engine…</span>
+          <button class="status-cancel" id="status-cancel" hidden>Cancel</button>
+        </span>
+        <span class="status-spacer"></span>
+        <span class="status-item" id="status-tris" title="Triangle count"></span>
+        <span class="status-item" id="status-time" title="Last render time"></span>
+        <span class="status-item" id="status-engine">OpenSCAD 2025.03 · Manifold</span>
+      </footer>
+    </div>
+
+    <!-- Error / log drawer -->
+    <div id="log-drawer" hidden>
+      <div class="log-head">
+        <span>Engine output</span>
+        <button class="chip" id="btn-log-close">✕</button>
+      </div>
+      <pre id="log-body"></pre>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
